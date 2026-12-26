@@ -1,0 +1,8 @@
+/target
+.env
+uploads/*
+!uploads/.gitkeep
+*.db
+*.db-shm
+*.db-wal
+client/src-tauri/gen/

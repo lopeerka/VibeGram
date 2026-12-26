@@ -1,0 +1,60 @@
+name: Release
+
+# Релиз собирается по тегу вида v0.1.0:  git tag v0.1.0 && git push origin v0.1.0
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  tauri:
+    name: Desktop bundle (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Зависимости (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Собрать установщики и опубликовать в Releases
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "VibeGram ${{ github.ref_name }}"
+          releaseBody: "VibeGram — открытый мессенджер. Установщики десктоп-клиента (Tauri) и бинарники сервера. Сервер запускается отдельно; веб-клиент в бинарник не входит — см. README."
+          releaseDraft: false
+          prerelease: false
+          projectPath: ./client/src-tauri
+
+  server:
+    name: Server binary (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Сборка сервера
+        run: cargo build -p vibegram-server --release
+      - name: Имя бинаря для релиза
+        shell: bash
+        run: |
+          mkdir -p dist
+          exe=""; [ -f target/release/vibegram-server.exe ] && exe=".exe" || true
+          cp "target/release/vibegram-server$exe" "dist/vibegram-server-${{ matrix.os }}$exe"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          fail_on_unmatched_files: true

@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust (rustfmt + clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Системные зависимости Tauri (WebKitGTK)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev
+      - name: rustfmt
+        run: cargo fmt --all -- --check
+      - name: clippy (core + server)
+        run: cargo clippy -p vibegram-core -p vibegram-server --all-targets -- -D warnings
+      - name: Тесты (core + серверные хендлеры)
+        run: cargo test -p vibegram-core -p vibegram-server
+      - name: Smoke-тест клиента
+        run: node client/web-ui/smoke.js
+      - name: cargo check Tauri-клиента
+        run: cargo check -p vibegram-client
+
+  build-client:
+    name: Build (${{ matrix.os }})
+    needs: lint-test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Системные зависимости (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev
+      - name: Сборка Tauri-клиента и сервера
+        run: |
+          cargo build -p vibegram-client --release
+          cargo build -p vibegram-server --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vibegram-${{ matrix.os }}
+          path: |
+            target/release/vibegram-server*
+            target/release/vibegram-client*
+          if-no-files-found: warn

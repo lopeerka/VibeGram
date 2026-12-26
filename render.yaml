@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: vibegram-server
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ACCESS_TTL_SECS
+        value: 900
+      - key: REFRESH_TTL_DAYS
+        value: 30
+      - key: DEV_SHOW_CODES
+        value: false
+      - key: DATABASE_URL
+        value: sqlite:///data/vibegram.db?mode=rwc
+      - key: UPLOAD_DIR
+        value: /data/uploads
+      - key: WEB_UI_DIR
+        value: /app/client/web-ui
+      - key: BIND_ADDR
+        value: 0.0.0.0:8080

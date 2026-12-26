@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="vg-api" content="">
+<title>VibeGram</title>
+<script>
+(function () {
+  var m = document.querySelector('meta[name="vg-api"]');
+  window.VIBEGRAM_SERVER_URL = m && m.content ? m.content.trim() : "";
+})();
+</script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="minimal.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%23496f91'/><text x='50' y='66' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>V</text></svg>">
+</head>
+<body>
+
+<!-- ============ AUTH ============ -->
+<div id="auth-screen" class="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">V</div>
+    <h1>VibeGram</h1>
+    <p class="auth-sub" data-i18n="auth_sub">Быстрый и свободный мессенджер</p>
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-tab="login" data-i18n="sign_in">Вход</button>
+      <button class="auth-tab" data-tab="register" data-i18n="sign_up">Регистрация</button>
+      <button class="auth-tab" data-tab="reset" data-i18n="forgot">Сброс пароля</button>
+    </div>
+
+    <form id="form-login" class="auth-form">
+      <label data-i18n="identifier">Email, телефон или @username</label>
+      <input id="li-id" autocomplete="username" required>
+      <label data-i18n="password">Пароль</label>
+      <input id="li-pw" type="password" autocomplete="current-password" required>
+      <button class="btn-primary" type="submit" data-i18n="sign_in">Вход</button>
+    </form>
+
+    <form id="form-register" class="auth-form hidden">
+      <label data-i18n="email_only">Email для подтверждения</label>
+      <div class="row">
+        <input id="rg-email" type="email" autocomplete="email" required>
+        <button type="button" id="rg-send-code" class="btn-ghost" data-i18n="get_code">Получить код</button>
+      </div>
+      <label data-i18n="optional_phone">Телефон — по желанию</label>
+      <input id="rg-phone" type="tel" autocomplete="tel" placeholder="+7 900 000-00-00">
+      <label data-i18n="code">Код из письма / лога сервера (dev)</label>
+      <input id="rg-code" inputmode="numeric" autocomplete="one-time-code" required>
+      <label data-i18n="name">Имя</label>
+      <input id="rg-name" required>
+      <label data-i18n="username_label">Username (@handle, 5–32: a-z, 0-9, _)</label>
+      <input id="rg-username" placeholder="vibe_user" autocomplete="username">
+      <label data-i18n="password">Пароль</label>
+      <input id="rg-pw" type="password" autocomplete="new-password" required minlength="8">
+      <button class="btn-primary" type="submit" data-i18n="create_account">Создать аккаунт</button>
+    </form>
+
+    <form id="form-reset" class="auth-form hidden">
+      <label data-i18n="email_phone">Email или телефон (+7…)</label>
+      <div class="row">
+        <input id="rs-target" required>
+        <button type="button" id="rs-send-code" class="btn-ghost" data-i18n="get_code">Получить код</button>
+      </div>
+      <label data-i18n="code">Код</label>
+      <input id="rs-code" inputmode="numeric" autocomplete="one-time-code" required>
+      <label data-i18n="new_password">Новый пароль</label>
+      <input id="rs-pw" type="password" autocomplete="new-password" required minlength="8">
+      <button class="btn-primary" type="submit" data-i18n="reset_password">Сменить пароль</button>
+    </form>
+    <div id="auth-error" class="form-error" role="alert"></div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="app hidden">
+  <!-- Сайдбар: поиск + список чатов -->
+  <aside id="sidebar" class="sidebar">
+    <div class="side-top">
+      <button id="btn-menu" class="icon-btn" title="Меню" data-i18n-title="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" class="search-ico"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="global-search" data-i18n-ph="search" placeholder="Поиск">
+      </div>
+    </div>
+    <div id="chat-list" class="chat-list"></div>
+    <div id="search-results" class="chat-list hidden"></div>
+    <button id="fab" class="fab ripple" title="Создать чат" data-i18n-title="new_chat_title">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    </button>
+    <div id="fab-menu" class="popover hidden">
+      <button data-create="group" data-i18n="new_group">Новая группа</button>
+      <button data-create="channel" data-i18n="new_channel">Новый канал</button>
+    </div>
+  </aside>
+
+  <!-- Меню-гамбургер -->
+  <div id="drawer-scrim" class="scrim hidden"></div>
+  <nav id="drawer" class="drawer">
+    <div class="drawer-profile" id="drawer-profile">
+      <div class="avatar lg" id="drawer-avatar">?</div>
+      <div class="drawer-name" id="drawer-name">…</div>
+      <div class="drawer-username" id="drawer-username"></div>
+    </div>
+    <button class="drawer-item" id="drawer-profile-btn">👤 <span data-i18n="my_profile">Мой профиль</span></button>
+    <button class="drawer-item" id="drawer-new-group">👥 <span data-i18n="new_group">Новая группа</span></button>
+    <button class="drawer-item" id="drawer-new-channel">📣 <span data-i18n="new_channel">Новый канал</span></button>
+    <button class="drawer-item" id="drawer-contacts">👥 <span data-i18n="contacts">Контакты</span></button>
+    <button class="drawer-item" id="drawer-settings">⚙️ <span data-i18n="settings">Настройки</span></button>
+    <div class="drawer-item row-between">
+      <span>🌙 <span data-i18n="night_theme">Ночная тема</span></span>
+      <button id="theme-toggle" class="theme-toggle" aria-label="Тема" data-i18n-title="night_theme"><span class="moon">☾</span><span class="sun">☀</span><span class="knob"></span></button>
+    </div>
+    <button class="drawer-item danger" id="drawer-logout">🚪 <span data-i18n="logout">Выйти</span></button>
+  </nav>
+
+  <!-- Основной экран чата -->
+  <main id="chat-pane" class="chat-pane">
+    <div id="no-chat" class="no-chat">
+      <div class="no-chat-badge">V</div>
+      <p data-i18n="select_chat">Выберите чат, чтобы начать общение</p>
+      <p class="hint" data-i18n="or_create">или создайте новый кнопкой ✎ слева внизу</p>
+    </div>
+
+    <div id="chat-main" class="chat-main hidden">
+      <header class="chat-header">
+        <button id="btn-back" class="icon-btn back-btn" title="Назад" data-i18n-title="back"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+        <div class="chat-head-info" id="chat-head-info">
+          <div class="avatar" id="head-avatar">?</div>
+          <div class="head-text">
+            <div class="head-title" id="head-title"></div>
+            <div class="head-status" id="head-status"></div>
+          </div>
+        </div>
+        <div class="chat-head-actions">
+          <input id="inchat-search" class="hidden" data-i18n-ph="search_chat" placeholder="Поиск по чату">
+          <button id="btn-inchat-search" class="icon-btn" title="Поиск по чату" data-i18n-title="search_chat"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+          <button id="btn-head-info" class="icon-btn" title="Информация о чате" data-i18n-title="chat_info"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></button>
+          <button id="btn-head-more" class="icon-btn" title="Ещё" data-i18n-title="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+      </header>
+      <div id="pinned-bar" class="pinned-bar hidden"><span class="pin-ico">📌</span><span id="pinned-text"></span><button id="pinned-close" class="icon-btn small" title="Закреплено" data-i18n-title="pinned">✕</button></div>
+
+      <div id="messages" class="messages"></div>
+      <div id="typing-row" class="typing-row hidden"><div class="typing-bubble"><span></span><span></span><span></span></div><span id="typing-label"></span></div>
+
+      <div id="reply-bar" class="reply-bar hidden">
+        <div class="reply-bar-line"></div>
+        <div class="reply-bar-text"><div id="reply-bar-title"></div><div id="reply-bar-body"></div></div>
+        <button id="reply-cancel" class="icon-btn small" title="Отмена" data-i18n-title="cancel">✕</button>
+      </div>
+      <div id="rec-bar" class="reply-bar rec hidden">
+        <div class="rec-dot"></div>
+        <div class="rec-wave" id="rec-wave"></div>
+        <span id="rec-time">0:00</span>
+        <span class="hint" data-i18n="release_to_send">Отпустите, чтобы отправить • Shift — отмена</span>
+      </div>
+      <div id="upload-progress" class="upload-progress hidden"><div class="up-bar"><div id="up-fill"></div></div><span id="up-label"></span></div>
+
+      <footer class="composer">
+        <button id="btn-attach" class="icon-btn composer-btn" title="Вложение" data-i18n-title="attach"><svg viewBox="0 0 24 24"><path d="m21 12.5-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8L13 4.9a3.7 3.7 0 0 1 5.2 5.2l-8.2 8.2a1.8 1.8 0 0 1-2.6-2.6l7-7"/></svg></button>
+        <div id="attach-menu" class="popover attach-pop hidden">
+          <button id="attach-photo-file">🖼 <span data-i18n="photo_file">Фото или файл</span></button>
+          <button id="attach-video-note">🎥 <span data-i18n="video_note">Видеосообщение-кружок</span></button>
+        </div>
+        <textarea id="composer-input" rows="1" data-i18n-ph="message" placeholder="Сообщение"></textarea>
+        <button id="btn-emoji" class="icon-btn composer-btn" title="Эмодзи" data-i18n-title="emoji"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.2 2 3.5 2 3.5-2 3.5-2"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></button>
+        <button id="btn-mic-send" class="icon-btn composer-btn mic-send ripple" title="Микрофон" data-i18n-title="mic">
+          <svg class="ico-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <svg class="ico-send hidden" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>
+        </button>
+      </footer>
+      <div id="emoji-panel" class="emoji-panel hidden"></div>
+    </div>
+  </main>
+
+  <!-- Правая панель: профиль / участники / настройки -->
+  <aside id="side-panel" class="side-panel hidden">
+    <div class="side-panel-head">
+      <span id="side-panel-title" data-i18n="info">Информация</span>
+      <button id="side-panel-close" class="icon-btn small" title="Закрыть" data-i18n-title="close">✕</button>
+    </div>
+    <div id="side-panel-body" class="side-panel-body"></div>
+  </aside>
+</div>
+
+<!-- Модалки -->
+<div id="modal-scrim" class="scrim hidden"></div>
+<div id="create-modal" class="modal hidden">
+  <h3 id="create-title">Новая группа</h3>
+  <div id="create-body"></div>
+  <div class="modal-actions">
+    <button id="create-cancel" class="btn-ghost" data-i18n="cancel">Отмена</button>
+    <button id="create-ok" class="btn-primary small" data-i18n="create">Создать</button>
+  </div>
+</div>
+
+<div id="forward-modal" class="modal hidden">
+  <h3 data-i18n="forward_to">Переслать в…</h3>
+  <div id="forward-list"></div>
+  <div class="modal-actions"><button id="forward-cancel" class="btn-ghost" data-i18n="cancel">Отмена</button></div>
+</div>
+
+<div id="camera-modal" class="modal hidden center">
+  <h3 data-i18n="video_note">Видеосообщение-кружок</h3>
+  <div class="circle-cam"><video id="cam-video" playsinline muted autoplay></video></div>
+  <div id="cam-hint" class="hint" data-i18n="hold_record">Удерживайте кнопку записи — уйдёт кружок как в Telegram</div>
+  <div class="modal-actions center">
+    <button id="cam-cancel" class="btn-ghost" data-i18n="cancel">Отмена</button>
+    <button id="cam-record" class="btn-primary small" data-i18n="record">● Запись</button>
+  </div>
+</div>
+
+<div id="context-menu" class="context-menu hidden"></div>
+<div id="lightbox" class="lightbox hidden"><button id="lightbox-close" class="icon-btn lightbox-close" title="Закрыть" data-i18n-title="close">✕</button><img id="lightbox-img" alt=""></div>
+<div id="toast" class="toast hidden"></div>
+<input type="file" id="file-input" class="hidden" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.mp3,.ogg,.oga,.wav,.m4a,.aac,.mp4,.webm,.mov,.pdf,.txt,.md,.csv,.log,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,.7z,.gz,.tar,.epub">
+<input type="file" id="avatar-input" class="hidden" accept="image/jpeg,image/png,image/gif,image/webp">
+
+<script src="core.js"></script>
+<script src="chats.js"></script>
+<script src="media.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>

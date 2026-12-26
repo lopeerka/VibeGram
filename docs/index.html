@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="VibeGram — открытый мессенджер на Rust: веб-клиент и десктоп-оболочка Tauri 2, сервер Axum и SQLite.">
+<title>VibeGram — открытый мессенджер</title>
+<style>
+  :root {
+    --bg: #15181c; --panel: #1b1f24; --panel-2: #101317; --line: #2a3037;
+    --text: #e7e9ec; --muted: #98a1ab; --accent: #809bb5; --accent-ink: #11161b;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { color-scheme: dark; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 64px 0 40px; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 10px; background: var(--accent);
+    color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 20px; flex: none;
+  }
+  .brand span { color: var(--muted); font-size: 14px; letter-spacing: .02em; }
+  h1 { font-size: clamp(34px, 6vw, 54px); line-height: 1.08; letter-spacing: -.03em; font-weight: 700; max-width: 720px; }
+  .lead { color: var(--muted); font-size: 18px; max-width: 640px; margin-top: 18px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  .btn {
+    display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 600;
+    font-size: 15px; text-decoration: none; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text);
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn:hover { border-color: var(--muted); }
+  .note { color: var(--muted); font-size: 14px; margin-top: 14px; }
+  section { border-top: 1px solid var(--line); padding: 36px 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; margin-bottom: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .card .k { color: var(--accent); font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  .card h3 { font-size: 17px; margin-bottom: 6px; }
+  .card p { color: var(--muted); font-size: 15px; }
+  .stack { display: flex; flex-wrap: wrap; gap: 8px; }
+  .stack span { border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font-size: 14px; color: var(--muted); }
+  pre {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px 18px; overflow-x: auto; font-size: 14px; line-height: 1.6;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text);
+  }
+  pre .c { color: var(--muted); }
+  .limits { color: var(--muted); font-size: 15px; max-width: 720px; }
+  .limits li { margin: 6px 0 0 18px; }
+  footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; padding: 24px 0 40px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand"><span class="logo" aria-hidden="true">V</span><span>VibeGram</span></div>
+      <h1>Открытый мессенджер на Rust</h1>
+      <p class="lead">Личные чаты, группы и каналы, медиа, голосовые и видеокружки. Один веб-интерфейс для браузера и десктоп-оболочки Tauri 2.</p>
+      <div class="actions">
+        <a class="btn primary" id="repo-link" href="#">Исходный код</a>
+        <a class="btn" id="releases-link" href="#">Сборки в Releases</a>
+      </div>
+      <p class="note" id="repo-note" hidden>Ссылки на репозиторий и релизы появятся после публикации лендинга на GitHub Pages.</p>
+    </header>
+
+    <section>
+      <h2>Что внутри</h2>
+      <div class="grid">
+        <div class="card"><div class="k">01</div><h3>Чаты и каналы</h3><p>Личные переписки, публичные и приватные группы и каналы, роли, закрепы, реакции, ответы и пересылка.</p></div>
+        <div class="card"><div class="k">02</div><h3>Медиа</h3><p>Фото, файлы, голосовые сообщения и видеокружки. Файлы хранятся локально на сервере и проверяются по типу и сигнатуре.</p></div>
+        <div class="card"><div class="k">03</div><h3>Realtime</h3><p>WebSocket-события с проверкой членства, блокировок и приватности для каждого получателя. Непрочитанные, «печатает…», прочитано.</p></div>
+        <div class="card"><div class="k">04</div><h3>Настройки</h3><p>Тёмная и светлая темы, акцентный цвет, размер текста, приватность, чёрный список, уведомления, сессии и язык RU/EN.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Стек</h2>
+      <div class="stack">
+        <span>Rust</span><span>Axum</span><span>SQLx / SQLite</span><span>WebSocket</span><span>Tauri 2</span><span>JWT + Argon2</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Запуск</h2>
+      <p class="note">Сервер Rust + Axum + SQLite работает на отдельном хостинге (например Render или Railway через Docker). GitHub Pages публикует лендинг и исходники; сами API и WebSocket отдаёт отдельный сервер.</p>
+      <pre>cp .env.example .env
+<span class="c"># JWT_SECRET замените случайным: openssl rand -hex 32</span>
+cargo run -p vibegram-server</pre>
+      <p class="note">Нужен стабильный Rust. Десктоп-клиент собирается через Tauri CLI и системные библиотеки WebKitGTK (см. README).</p>
+    </section>
+
+    <section>
+      <h2>Честно об ограничениях</h2>
+      <ul class="limits">
+        <li>Сервер работает только с SQLite; PostgreSQL, S3/R2 и presigned URL не реализованы.</li>
+        <li>Встроенной отправки email/SMS нет: код подтверждения пишется в лог сервера; в API возвращается только при <code>DEV_SHOW_CODES=true</code>.</li>
+        <li>Сквозного шифрования нет; рейт-лимиты и presence хранятся в памяти одного процесса.</li>
+      </ul>
+    </section>
+
+    <footer>VibeGram 0.1.0 · лицензия MIT</footer>
+  </div>
+<script>
+(function () {
+  "use strict";
+  var host = location.hostname;
+  var base = "";
+  if (host.slice(-10) === ".github.io") {
+    var owner = host.slice(0, -10);
+    var parts = location.pathname.split("/").filter(Boolean);
+    var repo = parts.length ? parts[0] : host;
+    base = "https://github.com/" + owner + "/" + repo;
+  }
+  var repoLink = document.getElementById("repo-link");
+  var releasesLink = document.getElementById("releases-link");
+  var note = document.getElementById("repo-note");
+  if (base) {
+    repoLink.href = base;
+    releasesLink.href = base + "/releases";
+  } else {
+    repoLink.hidden = true;
+    releasesLink.hidden = true;
+    note.hidden = false;
+  }
+})();
+</script>
+</body>
+</html>
