@@ -90,19 +90,15 @@
     </section>
 
     <section>
-      <h2>Запуск</h2>
-      <p class="note">Сервер Rust + Axum + SQLite работает на отдельном хостинге (например Render или Railway через Docker). GitHub Pages публикует лендинг и исходники; сами API и WebSocket отдаёт отдельный сервер.</p>
-      <pre>cp .env.example .env
-<span class="c"># JWT_SECRET замените случайным: openssl rand -hex 32</span>
-cargo run -p vibegram-server</pre>
-      <p class="note">Нужен стабильный Rust. Десктоп-клиент собирается через Tauri CLI и системные библиотеки WebKitGTK (см. README).</p>
+      <h2>Деплой</h2>
+      <p class="note">Сервер Rust + Axum + SQLite работает на отдельном хостинге (например Render или Railway через Docker). GitHub Pages публикует лендинг из docs.</p>
     </section>
 
     <section>
       <h2>Честно об ограничениях</h2>
       <ul class="limits">
         <li>Сервер работает только с SQLite; PostgreSQL, S3/R2 и presigned URL не реализованы.</li>
-        <li>Встроенной отправки email/SMS нет: код подтверждения пишется в лог сервера; в API возвращается только при <code>DEV_SHOW_CODES=true</code>.</li>
+        <li>Встроенной отправки email/SMS нет: код подтверждения пишется в лог сервера.</li>
         <li>Сквозного шифрования нет; рейт-лимиты и presence хранятся в памяти одного процесса.</li>
       </ul>
     </section>
