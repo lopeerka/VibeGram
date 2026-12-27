@@ -14,6 +14,11 @@ pub struct Config {
     pub upload_dir: String,
     pub dev_show_codes: bool,
     pub web_ui_dir: String,
+    pub smtp_host: Option<String>,
+    pub smtp_port: u16,
+    pub smtp_user: Option<String>,
+    pub smtp_pass: Option<String>,
+    pub smtp_from: Option<String>,
 }
 impl Config {
     pub fn from_env() -> Self {
@@ -36,6 +41,22 @@ impl Config {
                 .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1" | "yes"))
                 .unwrap_or(false),
             web_ui_dir: std::env::var("WEB_UI_DIR").unwrap_or_else(|_| "client/web-ui".into()),
+            smtp_host: std::env::var("SMTP_HOST")
+                .ok()
+                .filter(|v| !v.trim().is_empty()),
+            smtp_port: std::env::var("SMTP_PORT")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(587),
+            smtp_user: std::env::var("SMTP_USER")
+                .ok()
+                .filter(|v| !v.trim().is_empty()),
+            smtp_pass: std::env::var("SMTP_PASS")
+                .ok()
+                .filter(|v| !v.trim().is_empty()),
+            smtp_from: std::env::var("SMTP_FROM")
+                .ok()
+                .filter(|v| !v.trim().is_empty()),
         }
     }
 

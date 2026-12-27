@@ -29,6 +29,11 @@ async fn test_app_with_state() -> (axum::Router, AppState) {
         upload_dir: upload_dir.to_string_lossy().to_string(),
         dev_show_codes: true,
         web_ui_dir: "/nonexistent-vibegram-ui".into(),
+        smtp_host: None,
+        smtp_port: 587,
+        smtp_user: None,
+        smtp_pass: None,
+        smtp_from: None,
     };
     let state = AppState {
         cfg,

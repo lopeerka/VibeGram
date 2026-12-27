@@ -173,21 +173,29 @@ pub async fn request_code(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    // Встроенной отправки email/SMS в этой сборке нет: код всегда попадает в лог
-    // сервера, а в API возвращается только при явном DEV_SHOW_CODES=true.
-    tracing::info!(
-        "[VibeGram] код подтверждения для {target} ({purpose}): {code} \
-         (доставка письмом/SMS не настроена — см. лог сервера)"
-    );
+    // Доставка письмом, если настроен SMTP (SMTP_HOST и др.).
+    if state.cfg.smtp_host.is_some() {
+        let subject = if purpose == "register" {
+            "Подтверждение регистрации VibeGram"
+        } else {
+            "Сброс пароля VibeGram"
+        };
+        let body = format!("Ваш код подтверждения: {code}\nОн действителен 10 минут.");
+        match crate::smtp::send_email(&state.cfg, &target, subject, &body) {
+            Ok(()) => tracing::info!("SMTP: письмо отправлено на {target}"),
+            Err(e) => tracing::error!("SMTP: не удалось отправить письмо на {target}: {e}"),
+        }
+    } else {
+        // Встроенной отправки email/SMS нет: код всегда попадает в лог
+        // сервера, а в API возвращается только при явном DEV_SHOW_CODES=true.
+        tracing::info!(
+            "[VibeGram] код подтверждения для {target} ({purpose}): {code} \
+             (SMTP не настроен — см. лог сервера)"
+        );
+    }
     let mut out = json!({ "ok": true, "kind": kind, "expires_in_min": 10 });
     if state.cfg.dev_show_codes {
         out["dev_code"] = json!(code);
-    }
-    if !state.cfg.dev_show_codes {
-        tracing::warn!(
-            "DEV_SHOW_CODES=false, но встроенной отправки email/SMS нет: код для {target} \
-             доступен только в логе сервера"
-        );
     }
     Ok(Json(out))
 }

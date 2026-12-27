@@ -4,6 +4,7 @@ pub mod db;
 pub mod error;
 pub mod handlers;
 pub mod media;
+pub mod smtp;
 pub mod state;
 pub mod ws;
 

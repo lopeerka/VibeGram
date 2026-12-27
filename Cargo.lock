@@ -4576,6 +4576,7 @@ dependencies = [
  "anyhow",
  "argon2",
  "axum",
+ "base64 0.21.7",
  "chrono",
  "futures-util",
  "hex",
