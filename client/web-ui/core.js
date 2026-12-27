@@ -22,12 +22,11 @@ const S = {
 
 const I18N = {
   ru: {
-    auth_sub: "Быстрый и свободный мессенджер", sign_in: "Вход", sign_up: "Регистрация", forgot: "Сброс пароля",
-    identifier: "Email, телефон или @username", password: "Пароль", email_phone: "Email или телефон (+7…)",
-    email_only: "Email для подтверждения", optional_phone: "Телефон — по желанию",
-    username_label: "Username (@handle, 5–32: a-z, 0-9, _)",
-    get_code: "Получить код", code: "Код из письма / лога сервера (dev)", name: "Имя",
-    create_account: "Создать аккаунт", new_password: "Новый пароль", reset_password: "Сменить пароль",
+    auth_sub: "Быстрый и свободный мессенджер", sign_in: "Вход", sign_up: "Регистрация",
+    identifier: "Email или @username", password: "Пароль",
+    email_only: "Email",
+    username_label: "Username (@handle, 5–32: a-z, 0-9, _)", name: "Имя",
+    create_account: "Создать аккаунт",
     search: "Поиск", search_chat: "Поиск по чату", message: "Сообщение",
     menu: "Меню", chat_info: "Информация о чате", more: "Ещё", emoji: "Эмодзи", attach: "Вложение", mic: "Микрофон",
     new_group: "Новая группа", new_channel: "Новый канал",
@@ -39,20 +38,18 @@ const I18N = {
     release_to_send: "Отпустите, чтобы отправить • Shift — отмена",
     online: "в сети", recently: "был(а) недавно", offline: "офлайн", typing: "печатает…",
     subscribers: "подписчиков", members: "участников", you: "Вы", message_placeholder: "Сообщение",
-    code_sent: "Код отправлен", dev_code: "Dev-код", password_min: "Пароль минимум 8 символов",
-    login_failed: "Неверный логин или пароль", register_failed: "Ошибка регистрации", reset_failed: "Ошибка сброса",
-    reset_ok: "Пароль изменён, войдите заново", network_error: "Сеть недоступна",
+    password_min: "Пароль минимум 8 символов",
+    login_failed: "Неверный логин или пароль", register_failed: "Ошибка регистрации", network_error: "Сеть недоступна",
     session_expired: "Сессия завершена — войдите снова", save_failed: "Не удалось сохранить настройки",
     username_len: "5–32 символа", username_chars: "только a-z, 0-9, _",
     back: "Назад", close: "Закрыть", pinned: "Закреплено", new_chat_title: "Создать чат",
   },
   en: {
-    auth_sub: "Fast and free messenger", sign_in: "Sign in", sign_up: "Register", forgot: "Reset password",
-    identifier: "Email, phone or @username", password: "Password", email_phone: "Email or phone (+7…)",
-    email_only: "Email for verification", optional_phone: "Phone (optional)",
-    username_label: "Username (@handle, 5–32: a-z, 0-9, _)",
-    get_code: "Get code", code: "Code from email / server log (dev)", name: "Name",
-    create_account: "Create account", new_password: "New password", reset_password: "Change password",
+    auth_sub: "Fast and free messenger", sign_in: "Sign in", sign_up: "Register",
+    identifier: "Email or @username", password: "Password",
+    email_only: "Email",
+    username_label: "Username (@handle, 5–32: a-z, 0-9, _)", name: "Name",
+    create_account: "Create account",
     search: "Search", search_chat: "Search in chat", message: "Message",
     menu: "Menu", chat_info: "Chat info", more: "More", emoji: "Emoji", attach: "Attach", mic: "Microphone",
     new_group: "New group", new_channel: "New channel",
@@ -64,9 +61,8 @@ const I18N = {
     release_to_send: "Release to send • Shift cancels",
     online: "online", recently: "last seen recently", offline: "offline", typing: "typing…",
     subscribers: "subscribers", members: "members", you: "You", message_placeholder: "Message",
-    code_sent: "Code sent", dev_code: "Dev code", password_min: "Password must be at least 8 characters",
-    login_failed: "Wrong login or password", register_failed: "Registration failed", reset_failed: "Password reset failed",
-    reset_ok: "Password changed, please sign in again", network_error: "Network unavailable",
+    password_min: "Password must be at least 8 characters",
+    login_failed: "Wrong login or password", register_failed: "Registration failed", network_error: "Network unavailable",
     session_expired: "Session ended — please sign in again", save_failed: "Could not save settings",
     username_len: "5–32 characters", username_chars: "only a-z, 0-9, _",
     back: "Back", close: "Close", pinned: "Pinned", new_chat_title: "Create chat",
@@ -375,7 +371,7 @@ function showApp() {
   $("app").classList.remove("hidden");
 }
 function resetAuthForms() {
-  ["form-login", "form-register", "form-reset"].forEach((id) => {
+  ["form-login", "form-register"].forEach((id) => {
     const form = $(id);
     if (form) form.reset();
   });
@@ -424,7 +420,7 @@ function wireAuth() {
       document.querySelectorAll(".auth-tab").forEach((x) => x.classList.remove("active"));
       tab.classList.add("active");
       const name = tab.dataset.tab;
-      ["login", "register", "reset"].forEach((n) => {
+      ["login", "register"].forEach((n) => {
         const form = $("form-" + n);
         form.classList.toggle("hidden", n !== name);
         if (n !== name) form.reset();
@@ -432,23 +428,6 @@ function wireAuth() {
       authError("");
     });
   });
-  async function requestCode(targetId, purpose) {
-    authError("");
-    const target = $(targetId).value.trim();
-    if (!target) { authError(t("email_phone")); return; }
-    try {
-      const data = await apiRaw("/api/auth/request-code", { method: "POST", body: JSON.stringify({ target, purpose }) }, null);
-      if (data.status >= 400) throw new Error(data.data.error || t("network_error"));
-      if (data.data.dev_code) {
-        toast(`${t("dev_code")}: ${data.data.dev_code}`);
-        const codeInput = purpose === "reset" ? $("rs-code") : $("rg-code");
-        if (codeInput && !codeInput.value) codeInput.value = data.data.dev_code;
-      } else toast(t("code_sent"));
-    } catch (e) { authError(e.message); }
-  }
-  $("rg-send-code").addEventListener("click", () => requestCode("rg-email", "register"));
-  $("rs-send-code").addEventListener("click", () => requestCode("rs-target", "reset"));
-
   $("form-login").addEventListener("submit", async (e) => {
     e.preventDefault(); authError("");
     try {
@@ -460,35 +439,21 @@ function wireAuth() {
   $("form-register").addEventListener("submit", async (e) => {
     e.preventDefault(); authError("");
     const un = $("rg-username").value.trim();
-    if (un) { const bad = validateUsernameClient(un); if (bad) { authError(`username: ${bad}`); return; } }
+    const bad = validateUsernameClient(un);
+    if (bad) { authError(`username: ${bad}`); return; }
     if ($("rg-pw").value.length < 8) { authError(t("password_min")); return; }
     try {
       const { status, data } = await apiRaw("/api/auth/register", { method: "POST", body: JSON.stringify({
-        target: $("rg-email").value.trim(), phone: $("rg-phone").value.trim() || null,
-        code: $("rg-code").value.trim(), password: $("rg-pw").value,
-        display_name: $("rg-name").value.trim(), username: un || null,
+        target: $("rg-email").value.trim(),
+        password: $("rg-pw").value,
+        display_name: $("rg-name").value.trim(), username: un,
       }) }, null);
       if (status >= 400) throw new Error(data.error || t("register_failed"));
       afterLogin(data);
     } catch (err) { authError(err.message); }
   });
-  $("form-reset").addEventListener("submit", async (e) => {
-    e.preventDefault(); authError("");
-    if ($("rs-pw").value.length < 8) { authError(t("password_min")); return; }
-    try {
-      const target = $("rs-target").value.trim();
-      const { status, data } = await apiRaw("/api/auth/reset-password", { method: "POST", body: JSON.stringify({
-        target, code: $("rs-code").value.trim(), new_password: $("rs-pw").value,
-      }) }, null);
-      if (status >= 400) throw new Error(data.error || t("reset_failed"));
-      toast(t("reset_ok"));
-      $("form-reset").reset();
-      document.querySelector('[data-tab="login"]').click();
-      $("li-id").value = target; $("li-pw").value = "";
-      $("li-pw").focus();
-    } catch (err) { authError(err.message); }
-  });
 }
+
 let _appWired = false;
 function wireAppOnce() {
   if (_appWired) return; _appWired = true;

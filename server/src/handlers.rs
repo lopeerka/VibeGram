@@ -19,19 +19,11 @@ pub async fn health() -> Json<Value> {
 }
 
 #[derive(Deserialize)]
-pub struct TargetReq {
-    pub target: String,
-    pub purpose: Option<String>, // register | reset
-}
-#[derive(Deserialize)]
 pub struct RegisterReq {
     pub target: String,
-    #[serde(default)]
-    pub phone: Option<String>,
-    pub code: String,
     pub password: String,
     pub display_name: Option<String>,
-    pub username: Option<String>,
+    pub username: String,
 }
 #[derive(Deserialize)]
 pub struct LoginReq {
@@ -41,12 +33,6 @@ pub struct LoginReq {
 #[derive(Deserialize)]
 pub struct RefreshReq {
     pub refresh_token: String,
-}
-#[derive(Deserialize)]
-pub struct ResetReq {
-    pub target: String,
-    pub code: String,
-    pub new_password: String,
 }
 
 fn client_ip(addr: &SocketAddr) -> String {
@@ -105,101 +91,6 @@ pub async fn issue_session(
     Ok((access, refresh, sid))
 }
 
-/// Атомарно помечает код использованным внутри транзакции.
-async fn consume_code_tx(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    target: &str,
-    purpose: &str,
-    code: &str,
-) -> ApiResult<()> {
-    let code_hash = sha256_hex(code.trim());
-    let verified: Option<(String,)> = sqlx::query_as(
-        "UPDATE auth_codes SET used=1 WHERE id=( \
-           SELECT id FROM auth_codes WHERE target=? AND purpose=? AND code_hash=? AND used=0 AND expires_at>=? \
-           ORDER BY created_at DESC LIMIT 1 \
-         ) AND used=0 RETURNING id",
-    )
-    .bind(target)
-    .bind(purpose)
-    .bind(&code_hash)
-    .bind(now())
-    .fetch_optional(&mut **tx)
-    .await?;
-    verified
-        .map(|row| row.0)
-        .map(|_| ())
-        .ok_or_else(|| ApiError::BadRequest("код неверен, использован или истёк".into()))
-}
-
-pub async fn request_code(
-    State(state): State<AppState>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
-    Json(req): Json<TargetReq>,
-) -> ApiResult<Json<Value>> {
-    let purpose = req.purpose.as_deref().unwrap_or("register");
-    if !matches!(purpose, "register" | "reset") {
-        return Err(ApiError::BadRequest("purpose: register|reset".into()));
-    }
-    let (kind, target) = normalize_target(&req.target).map_err(ApiError::from)?;
-    if purpose == "register" && kind != "email" {
-        return Err(ApiError::BadRequest(
-            "регистрация доступна по email; телефон можно добавить дополнительно".into(),
-        ));
-    }
-    let ip = addr.ip().to_string();
-    if !state.rate_ok(&format!("code:{target}"), 5).await
-        || !state.rate_ok(&format!("code-ip:{ip}"), 30).await
-    {
-        return Err(ApiError::TooMany);
-    }
-    let code = random_code();
-    let mut tx = state.pool.begin().await?;
-    // Новый код отменяет все прежние неиспользованные коды для этой цели.
-    sqlx::query("UPDATE auth_codes SET used=1 WHERE target=? AND purpose=? AND used=0")
-        .bind(&target)
-        .bind(purpose)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query(
-        "INSERT INTO auth_codes(id,target,kind,code_hash,purpose,expires_at,used,created_at) VALUES(?,?,?,?,?,?,0,?)",
-    )
-    .bind(uuid::Uuid::new_v4().to_string())
-    .bind(&target)
-    .bind(&kind)
-    .bind(sha256_hex(&code))
-    .bind(purpose)
-    .bind(now_plus_minutes(10))
-    .bind(now())
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await?;
-    // Доставка письмом, если настроен SMTP (SMTP_HOST и др.).
-    if state.cfg.smtp_host.is_some() {
-        let subject = if purpose == "register" {
-            "Подтверждение регистрации VibeGram"
-        } else {
-            "Сброс пароля VibeGram"
-        };
-        let body = format!("Ваш код подтверждения: {code}\nОн действителен 10 минут.");
-        match crate::smtp::send_email(&state.cfg, &target, subject, &body) {
-            Ok(()) => tracing::info!("SMTP: письмо отправлено на {target}"),
-            Err(e) => tracing::error!("SMTP: не удалось отправить письмо на {target}: {e}"),
-        }
-    } else {
-        // Встроенной отправки email/SMS нет: код всегда попадает в лог
-        // сервера, а в API возвращается только при явном DEV_SHOW_CODES=true.
-        tracing::info!(
-            "[VibeGram] код подтверждения для {target} ({purpose}): {code} \
-             (SMTP не настроен — см. лог сервера)"
-        );
-    }
-    let mut out = json!({ "ok": true, "kind": kind, "expires_in_min": 10 });
-    if state.cfg.dev_show_codes {
-        out["dev_code"] = json!(code);
-    }
-    Ok(Json(out))
-}
-
 pub async fn register(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -211,31 +102,15 @@ pub async fn register(
     if kind != "email" {
         return Err(ApiError::BadRequest("для регистрации нужен email".into()));
     }
-    let phone = match req.phone.as_deref().filter(|p| !p.trim().is_empty()) {
-        Some(raw) => {
-            let (phone_kind, normalized) = normalize_target(raw).map_err(ApiError::from)?;
-            if phone_kind != "phone" {
-                return Err(ApiError::BadRequest("укажите корректный телефон".into()));
-            }
-            Some(normalized)
-        }
-        None => None,
-    };
     let ip = client_ip(&addr);
     if !state.rate_ok(&format!("reg:{target}"), 5).await
         || !state.rate_ok(&format!("reg-ip:{ip}"), 20).await
     {
         return Err(ApiError::TooMany);
     }
-    // Всю валидацию выполняем ДО расхода кода подтверждения.
-    let username = match &req.username {
-        Some(u) if !u.trim().is_empty() => {
-            let u = normalize_username(u).map_err(ApiError::from)?;
-            check_reserved(&u).map_err(ApiError::from)?;
-            Some(u)
-        }
-        _ => None,
-    };
+    // Валидацию выполняем до создания сессии.
+    let username = normalize_username(&req.username).map_err(ApiError::from)?;
+    check_reserved(&username).map_err(ApiError::from)?;
     let display_name = match req.display_name.as_deref().filter(|s| !s.trim().is_empty()) {
         Some(name) => validate_title(name).map_err(ApiError::from)?,
         None => validate_title(target.split('@').next().unwrap_or("Пользователь"))
@@ -248,36 +123,23 @@ pub async fn register(
     if exists.is_some() {
         return Err(ApiError::Conflict("аккаунт уже существует, войдите".into()));
     }
-    if let Some(phone) = &phone {
-        let phone_exists: Option<(String,)> = sqlx::query_as("SELECT id FROM users WHERE phone=?")
-            .bind(phone)
-            .fetch_optional(&state.pool)
-            .await?;
-        if phone_exists.is_some() {
-            return Err(ApiError::Conflict("телефон уже привязан к аккаунту".into()));
-        }
-    }
-    if let Some(u) = &username {
-        let taken: Option<(String,)> = sqlx::query_as("SELECT id FROM users WHERE username=?")
-            .bind(u)
-            .fetch_optional(&state.pool)
-            .await?;
-        if taken.is_some() {
-            return Err(ApiError::Conflict("username занят".into()));
-        }
+    let taken: Option<(String,)> = sqlx::query_as("SELECT id FROM users WHERE username=?")
+        .bind(&username)
+        .fetch_optional(&state.pool)
+        .await?;
+    if taken.is_some() {
+        return Err(ApiError::Conflict("username занят".into()));
     }
     let uid = uuid::Uuid::new_v4().to_string();
     let hash = hash_password(&req.password)?;
     let mut tx = state.pool.begin().await?;
-    consume_code_tx(&mut tx, &target, "register", &req.code).await?;
     sqlx::query(
-        "INSERT INTO users(id,email,phone,username,password_hash,display_name,bio,avatar_url,last_seen_at,created_at) \
-         VALUES(?,?,?,?,?,?, '',NULL,?,?)",
+        "INSERT INTO users(id,email,username,password_hash,display_name,bio,avatar_url,last_seen_at,created_at) \
+         VALUES(?,?,?,?,?,'',NULL,?,?)",
     )
     .bind(&uid)
     .bind(Some(target.as_str()))
-    .bind(phone.as_deref())
-    .bind(username.as_deref())
+    .bind(&username)
     .bind(hash)
     .bind(display_name)
     .bind(now())
@@ -285,7 +147,7 @@ pub async fn register(
     .execute(&mut *tx)
     .await
     .map_err(|e| {
-        conflict_or_internal(e, "не удалось создать аккаунт (занят email/телефон/username)")
+        conflict_or_internal(e, "не удалось создать аккаунт (занят email/username)")
     })?;
     tx.commit().await?;
     let (access, refresh, sid) = match issue_session(&state, &uid, &headers, &ip).await {
@@ -326,25 +188,17 @@ pub async fn login(
     Json(req): Json<LoginReq>,
 ) -> ApiResult<Json<Value>> {
     let idf = req.identifier.trim().to_lowercase();
-    let phone_idf = normalize_target(&req.identifier)
-        .ok()
-        .filter(|(kind, _)| kind == "phone")
-        .map(|(_, target)| target);
-    let login_key = phone_idf
-        .clone()
-        .unwrap_or_else(|| idf.trim_start_matches('@').to_string());
+    let login_key = idf.trim_start_matches('@').to_string();
     let ip = client_ip(&addr);
     if !state.rate_ok(&format!("login:{login_key}"), 10).await
         || !state.rate_ok(&format!("login-ip:{ip}"), 30).await
     {
         return Err(ApiError::TooMany);
     }
-    let lookup_phone = login_key.as_str();
     let user: Option<UserRow> = sqlx::query_as::<_, UserRow>(
-        "SELECT * FROM users WHERE lower(email)=? OR phone=? OR lower(username)=?",
+        "SELECT * FROM users WHERE lower(email)=? OR lower(username)=?",
     )
     .bind(&login_key)
-    .bind(lookup_phone)
     .bind(&login_key)
     .fetch_optional(&state.pool)
     .await?;
@@ -429,48 +283,6 @@ pub async fn logout(
         .await?;
     Ok(Json(json!({ "ok": true })))
 }
-
-pub async fn reset_password(
-    State(state): State<AppState>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
-    Json(req): Json<ResetReq>,
-) -> ApiResult<Json<Value>> {
-    validate_password(&req.new_password).map_err(ApiError::from)?;
-    let (kind, target) = normalize_target(&req.target).map_err(ApiError::from)?;
-    let ip = client_ip(&addr);
-    if !state.rate_ok(&format!("reset:{target}"), 5).await
-        || !state.rate_ok(&format!("reset-ip:{ip}"), 20).await
-    {
-        return Err(ApiError::TooMany);
-    }
-    let hash = hash_password(&req.new_password)?;
-    let mut tx = state.pool.begin().await?;
-    consume_code_tx(&mut tx, &target, "reset", &req.code).await?;
-    let user: Option<(String,)> = if kind == "email" {
-        sqlx::query_as("SELECT id FROM users WHERE email=?")
-            .bind(&target)
-            .fetch_optional(&mut *tx)
-            .await?
-    } else {
-        sqlx::query_as("SELECT id FROM users WHERE phone=?")
-            .bind(&target)
-            .fetch_optional(&mut *tx)
-            .await?
-    };
-    let (uid,) = user.ok_or_else(|| ApiError::BadRequest("аккаунт не найден".into()))?;
-    sqlx::query("UPDATE users SET password_hash=? WHERE id=?")
-        .bind(&hash)
-        .bind(&uid)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("UPDATE sessions SET revoked=1 WHERE user_id=?")
-        .bind(&uid)
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    Ok(Json(json!({ "ok": true })))
-}
-// ---------------- Пользователи / профиль ----------------
 
 pub async fn me(State(state): State<AppState>, Auth(uid): Auth) -> ApiResult<Json<Value>> {
     let u = get_user(&state.pool, &uid)

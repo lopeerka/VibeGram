@@ -23,7 +23,6 @@ pub fn now_plus_minutes(min: i64) -> String {
 pub struct UserRow {
     pub id: String,
     pub email: Option<String>,
-    pub phone: Option<String>,
     pub username: Option<String>,
     pub password_hash: String,
     pub display_name: String,
@@ -243,7 +242,6 @@ pub async fn user_dto(state: &AppState, row: &UserRow, viewer_id: &str) -> UserD
         bio,
         avatar_url: avatar,
         email: if me { row.email.clone() } else { None },
-        phone: if me { row.phone.clone() } else { None },
         online,
         last_seen_at: last_seen,
         last_seen_privacy,

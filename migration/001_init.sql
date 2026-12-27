@@ -2,7 +2,6 @@
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE,
-  phone TEXT UNIQUE,
   username TEXT UNIQUE,
   password_hash TEXT NOT NULL,
   display_name TEXT NOT NULL,
@@ -21,12 +20,6 @@ CREATE TABLE IF NOT EXISTS users (
   notif_preview INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS auth_codes (
-  id TEXT PRIMARY KEY, target TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'email',
-  code_hash TEXT NOT NULL, purpose TEXT NOT NULL, -- register|reset
-  expires_at TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_codes_target ON auth_codes(target, purpose);
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
   refresh_hash TEXT NOT NULL UNIQUE, device TEXT NOT NULL DEFAULT '',

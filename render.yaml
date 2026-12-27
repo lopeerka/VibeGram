@@ -11,8 +11,6 @@ services:
         value: 900
       - key: REFRESH_TTL_DAYS
         value: 30
-      - key: DEV_SHOW_CODES
-        value: false
       - key: DATABASE_URL
         value: sqlite:///data/vibegram.db?mode=rwc
       - key: UPLOAD_DIR

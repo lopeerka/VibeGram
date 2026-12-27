@@ -422,7 +422,7 @@ window.__vgOpenMyProfile = function () {
       <div class="info-row"><div class="label">${L("Имя", "Name")}</div><input id="pf-name" value="${esc(me.display_name)}"></div>
       <div class="info-row"><div class="label">${L("Имя пользователя", "Username")}</div><input id="pf-username" value="${esc(me.username || "")}" placeholder="@handle"><div class="hint" id="pf-username-hint">5–32, a-z 0-9 _</div></div>
       <div class="info-row"><div class="label">${L("О себе", "About")}</div><textarea id="pf-bio" rows="2" maxlength="140">${esc(me.bio || "")}</textarea><div class="hint" id="pf-bio-count">${(me.bio || "").length}/140</div></div>
-      <div class="info-row"><div class="label">${L("Email / телефон", "Email / phone")}</div><div class="value">${esc(me.email || me.phone || "—")}${me.email && me.phone ? ` · ${esc(me.phone)}` : ""}</div></div>
+      <div class="info-row"><div class="label">${L("Email", "Email")}</div><div class="value">${esc(me.email || "—")}</div></div>
       <div class="info-row" style="display:flex;gap:8px">
         <button class="btn-primary small" id="pf-save" style="flex:1">${S.lang === "ru" ? "Сохранить" : "Save"}</button>
         <button class="btn-ghost" id="pf-del-avatar">${S.lang === "ru" ? "Удалить аватар" : "Delete avatar"}</button>

@@ -17,6 +17,5 @@ ENV BIND_ADDR=0.0.0.0:8080
 ENV DATABASE_URL=sqlite:///data/vibegram.db?mode=rwc
 ENV UPLOAD_DIR=/data/uploads
 ENV WEB_UI_DIR=/app/client/web-ui
-ENV DEV_SHOW_CODES=false
 EXPOSE 8080
 CMD ["/app/vibegram-server"]

@@ -21,16 +21,15 @@
 <div id="auth-screen" class="auth-screen">
   <div class="auth-card">
     <div class="auth-logo"><img src="logo.png" alt=""></div>
-    <h1>VibeGram</h1>
+    <h1>vibegram</h1>
     <p class="auth-sub" data-i18n="auth_sub">Быстрый и свободный мессенджер</p>
     <div class="auth-tabs">
       <button class="auth-tab active" data-tab="login" data-i18n="sign_in">Вход</button>
       <button class="auth-tab" data-tab="register" data-i18n="sign_up">Регистрация</button>
-      <button class="auth-tab" data-tab="reset" data-i18n="forgot">Сброс пароля</button>
     </div>
 
     <form id="form-login" class="auth-form">
-      <label data-i18n="identifier">Email, телефон или @username</label>
+      <label data-i18n="identifier">Email или @username</label>
       <input id="li-id" autocomplete="username" required>
       <label data-i18n="password">Пароль</label>
       <input id="li-pw" type="password" autocomplete="current-password" required>
@@ -38,36 +37,17 @@
     </form>
 
     <form id="form-register" class="auth-form hidden">
-      <label data-i18n="email_only">Email для подтверждения</label>
-      <div class="row">
-        <input id="rg-email" type="email" autocomplete="email" required>
-        <button type="button" id="rg-send-code" class="btn-ghost" data-i18n="get_code">Получить код</button>
-      </div>
-      <label data-i18n="optional_phone">Телефон — по желанию</label>
-      <input id="rg-phone" type="tel" autocomplete="tel" placeholder="+7 900 000-00-00">
-      <label data-i18n="code">Код из письма / лога сервера (dev)</label>
-      <input id="rg-code" inputmode="numeric" autocomplete="one-time-code" required>
+      <label data-i18n="email_only">Email</label>
+      <input id="rg-email" type="email" autocomplete="email" required>
       <label data-i18n="name">Имя</label>
       <input id="rg-name" required>
-      <label data-i18n="username_label">Username (@handle, 5–32: a-z, 0-9, _)</label>
-      <input id="rg-username" placeholder="vibe_user" autocomplete="username">
+      <label data-i18n="username_label">Никнейм (@handle, 5–32: a-z, 0-9, _)</label>
+      <input id="rg-username" placeholder="vibe_user" autocomplete="username" required>
       <label data-i18n="password">Пароль</label>
       <input id="rg-pw" type="password" autocomplete="new-password" required minlength="8">
       <button class="btn-primary" type="submit" data-i18n="create_account">Создать аккаунт</button>
     </form>
 
-    <form id="form-reset" class="auth-form hidden">
-      <label data-i18n="email_phone">Email или телефон (+7…)</label>
-      <div class="row">
-        <input id="rs-target" required>
-        <button type="button" id="rs-send-code" class="btn-ghost" data-i18n="get_code">Получить код</button>
-      </div>
-      <label data-i18n="code">Код</label>
-      <input id="rs-code" inputmode="numeric" autocomplete="one-time-code" required>
-      <label data-i18n="new_password">Новый пароль</label>
-      <input id="rs-pw" type="password" autocomplete="new-password" required minlength="8">
-      <button class="btn-primary" type="submit" data-i18n="reset_password">Сменить пароль</button>
-    </form>
     <div id="auth-error" class="form-error" role="alert"></div>
   </div>
 </div>

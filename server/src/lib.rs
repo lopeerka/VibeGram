@@ -4,7 +4,6 @@ pub mod db;
 pub mod error;
 pub mod handlers;
 pub mod media;
-pub mod smtp;
 pub mod state;
 pub mod ws;
 
@@ -18,12 +17,10 @@ pub fn app(state: AppState) -> Router {
     let api = Router::new()
         .route("/health", get(handlers::health))
         // auth
-        .route("/auth/request-code", post(handlers::request_code))
         .route("/auth/register", post(handlers::register))
         .route("/auth/login", post(handlers::login))
         .route("/auth/refresh", post(handlers::refresh))
         .route("/auth/logout", post(handlers::logout))
-        .route("/auth/reset-password", post(handlers::reset_password))
         .route("/auth/me", get(handlers::me))
         .route("/users/me", patch(handlers::update_profile))
         .route(

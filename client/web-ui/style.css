@@ -99,7 +99,6 @@ input, textarea, select { font-family: inherit; color: var(--text); }
 .btn-ghost { padding: 10px 16px; border-radius: 10px; color: var(--accent); font-weight: 600; white-space: nowrap; }
 .btn-ghost:hover { background: var(--hover); }
 .form-error { color: var(--danger); min-height: 20px; margin-top: 10px; font-size: .88em; text-align: center; }
-.auth-demo { text-align: center; color: var(--text-2); font-size: .8em; margin-top: 8px; line-height: 1.5; }
 
 /* ---------- Layout ---------- */
 .app { display: flex; height: 100vh; animation: fadeIn .3s ease; }

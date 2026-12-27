@@ -27,13 +27,7 @@ async fn test_app_with_state() -> (axum::Router, AppState) {
         access_ttl_secs: 900,
         refresh_ttl_days: 30,
         upload_dir: upload_dir.to_string_lossy().to_string(),
-        dev_show_codes: true,
         web_ui_dir: "/nonexistent-vibegram-ui".into(),
-        smtp_host: None,
-        smtp_port: 587,
-        smtp_user: None,
-        smtp_pass: None,
-        smtp_from: None,
     };
     let state = AppState {
         cfg,
@@ -80,18 +74,8 @@ async fn register_user(
     name: &str,
     username: &str,
 ) -> (String, serde_json::Value) {
-    let (st, v) = call(
-        app,
-        "POST",
-        "/api/auth/request-code",
-        None,
-        Some(serde_json::json!({ "target": email, "purpose": "register" })),
-    )
-    .await;
-    assert_eq!(st, 200, "request-code: {v}");
-    let code = v["dev_code"].as_str().expect("dev_code");
     let (st, v) = call(app, "POST", "/api/auth/register", None,
-        Some(serde_json::json!({ "target": email, "code": code, "password": "password123", "display_name": name, "username": username }))).await;
+        Some(serde_json::json!({ "target": email, "password": "password123", "display_name": name, "username": username }))).await;
     assert_eq!(st, 200, "register {username}: {v}");
     (v["access_token"].as_str().unwrap().to_string(), v)
 }
@@ -104,48 +88,19 @@ async fn full_flow_auth_dm_message_reaction_search() {
     let a_id = ua["user"]["id"].as_str().unwrap().to_string();
     let b_id = ub["user"]["id"].as_str().unwrap().to_string();
 
-    // Email обязателен для регистрации; телефон — необязателен и нормализуется.
-    let (st, c) = call(
-        &app,
-        "POST",
-        "/api/auth/request-code",
-        None,
-        Some(serde_json::json!({ "target": "c@example.com", "purpose": "register" })),
-    )
-    .await;
-    assert_eq!(st, 200, "email code: {c}");
+    // Email и никнейм обязательны для регистрации.
     let (st, created) = call(
         &app,
         "POST",
         "/api/auth/register",
         None,
         Some(serde_json::json!({
-            "target": "c@example.com", "phone": "+1 (202) 555-0100",
-            "code": c["dev_code"], "password": "password123", "display_name": "Casey"
+            "target": "c@example.com", "username": "",
+            "password": "password123", "display_name": "Casey"
         })),
     )
     .await;
-    assert_eq!(st, 200, "email + optional phone registration: {created}");
-    assert_eq!(created["user"]["phone"], "+12025550100");
-    let (st, phone_login) = call(
-        &app,
-        "POST",
-        "/api/auth/login",
-        None,
-        Some(serde_json::json!({ "identifier": "+1 (202) 555-0100", "password": "password123" })),
-    )
-    .await;
-    assert_eq!(st, 200, "optional phone login: {phone_login}");
-    let (st, _) = call(
-        &app,
-        "POST",
-        "/api/auth/request-code",
-        None,
-        Some(serde_json::json!({ "target": "+12025550100", "purpose": "register" })),
-    )
-    .await;
-    assert_eq!(st, 400, "phone-only signup is rejected");
-
+    assert_eq!(st, 400, "username is required: {created}");
     // Refresh-ротация атомарна: старый refresh-токен нельзя переиспользовать.
     let old_refresh = ua["refresh_token"].as_str().unwrap();
     let (st, rotated) = call(

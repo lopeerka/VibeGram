@@ -1,6 +1,6 @@
 name: Release
 
-# Релиз собирается по тегу вида v0.1.0:  git tag v0.1.0 && git push origin v0.1.0
+# Релиз собирается по тегу вида v1.0.0:  git tag v1.0.0 && git push origin v1.0.0
 on:
   push:
     tags: ["v*"]
@@ -30,8 +30,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: "VibeGram ${{ github.ref_name }}"
-          releaseBody: "VibeGram — открытый мессенджер. Установщики десктоп-клиента (Tauri) и бинарники сервера. Сервер запускается отдельно; веб-клиент в бинарник не входит — см. README."
+          releaseName: "vibegram ${{ github.ref_name }}"
+          releaseBody: "vibegram 1.0 — открытый мессенджер. Регистрация без кода и телефона: email + никнейм + пароль. Установщики десктоп-клиента (Tauri) и бинарники сервера. Сервер запускается отдельно; веб-клиент в бинарник не входит — см. README."
           releaseDraft: false
           prerelease: false
           projectPath: ./client/src-tauri

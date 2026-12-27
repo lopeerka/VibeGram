@@ -18,16 +18,6 @@ async fn main() -> anyhow::Result<()> {
     let cfg = Config::from_env();
     cfg.validate()
         .map_err(|e| anyhow::anyhow!("ошибка конфигурации: {e}"))?;
-    if cfg.dev_show_codes {
-        tracing::warn!(
-            "DEV_SHOW_CODES=true: коды подтверждения возвращаются в API — не используйте в продакшене"
-        );
-    } else {
-        tracing::warn!(
-            "DEV_SHOW_CODES=false, но отправка email/SMS не встроена: коды подтверждения \
-             печатаются только в лог сервера"
-        );
-    }
     let pool = create_pool(&cfg.database_url).await?;
     db::init_db(&pool).await?;
     let (tx, _) = broadcast::channel(1024);

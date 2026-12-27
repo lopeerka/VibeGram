@@ -42,9 +42,6 @@ pub fn random_token() -> String {
     let b: [u8; 32] = rand::thread_rng().gen();
     hex::encode(b)
 }
-pub fn random_code() -> String {
-    format!("{:06}", rand::thread_rng().gen_range(0..1_000_000))
-}
 pub fn make_access(state: &AppState, user_id: &str, session_id: &str) -> ApiResult<String> {
     let now = chrono::Utc::now().timestamp();
     let claims = Claims {

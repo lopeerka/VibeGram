@@ -65,36 +65,13 @@ pub fn is_email(s: &str) -> bool {
         && parts[1].split('.').all(|p| !p.is_empty())
         && !s.contains(' ')
 }
-pub fn is_phone(s: &str) -> bool {
-    let s = s.trim();
-    if !s.chars().all(|c| {
-        c.is_ascii_digit() || c.is_ascii_whitespace() || matches!(c, '+' | '-' | '(' | ')')
-    }) {
-        return false;
-    }
-    if s.matches('+').count() > 1 || (s.contains('+') && !s.starts_with('+')) {
-        return false;
-    }
-    let digits = s.chars().filter(|c| c.is_ascii_digit()).count();
-    (10..=15).contains(&digits)
-}
-/// Цель входа: email или телефон. Возвращает тип и нормализованное значение.
+/// Нормализует email для регистрации. Телефон не используется.
 pub fn normalize_target(raw: &str) -> VResult<(String, String)> {
     let t = raw.trim().to_lowercase();
     if is_email(&t) {
         Ok(("email".into(), t))
-    } else if is_phone(&t) {
-        let digits: String = t.chars().filter(|c| c.is_ascii_digit()).collect();
-        // Единый канонический вид телефона: + и только цифры.
-        // Российский местный формат 8XXXXXXXXXX приводим к +7XXXXXXXXXX.
-        let normalized = if digits.len() == 11 && digits.starts_with('8') {
-            format!("+7{}", &digits[1..])
-        } else {
-            format!("+{digits}")
-        };
-        Ok(("phone".into(), normalized))
     } else {
-        err("укажите корректный email или телефон")
+        err("укажите корректный email")
     }
 }
 pub fn validate_title(t: &str) -> VResult<String> {
@@ -219,7 +196,6 @@ pub struct UserDto {
     pub bio: String,
     pub avatar_url: Option<String>,
     pub email: Option<String>,
-    pub phone: Option<String>,
     pub online: bool,
     pub last_seen_at: Option<String>,
     pub last_seen_privacy: String,
@@ -412,15 +388,8 @@ mod tests {
     #[test]
     fn targets() {
         assert_eq!(normalize_target("User@Example.COM").unwrap().0, "email");
-        assert_eq!(
-            normalize_target("+7 (999) 123-45-67").unwrap(),
-            ("phone".into(), "+79991234567".into())
-        );
-        assert_eq!(
-            normalize_target("8 (999) 123-45-67").unwrap(),
-            ("phone".into(), "+79991234567".into())
-        );
-        assert!(normalize_target("++7 999 123-45-67").is_err());
+        assert!(normalize_target("+7 (999) 123-45-67").is_err());
+        assert!(normalize_target("8 (999) 123-45-67").is_err());
         assert!(normalize_target("abc1234567890").is_err());
         assert!(normalize_target("nope").is_err());
     }
