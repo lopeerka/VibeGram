@@ -64,11 +64,9 @@ pub fn send_email(
             return Err(format!("SMTP: ожидался 334, получено: {r}"));
         }
         let cred = base64::engine::general_purpose::STANDARD.encode(user.as_bytes());
-        writeln!(stream, "AUTHENTICATE LOGIN").map_err(|e| format!("auth2 write: {e}"))?;
-        stream.flush().map_err(|e| format!("auth2 flush: {e}"))?;
-        writeln!(stream, "{cred}").map_err(|e| format!("auth2 send: {e}"))?;
-        stream.flush().map_err(|e| format!("auth2 flush: {e}"))?;
-        r = read_reply(&mut stream).map_err(|e| format!("auth2 reply: {e}"))?;
+        writeln!(stream, "{cred}").map_err(|e| format!("auth send: {e}"))?;
+        stream.flush().map_err(|e| format!("auth flush: {e}"))?;
+        r = read_reply(&mut stream).map_err(|e| format!("auth reply: {e}"))?;
         if !r.starts_with("334") {
             return Err(format!("SMTP: ожидался 334, получено: {r}"));
         }
